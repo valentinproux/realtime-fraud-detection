@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data and models: never in git
+data/
+mlruns/
+mlartifacts/
+models/
+*.parquet
+*.pkl
+*.joblib
+
+# Secrets
+.env
+*.pem
+.aws/
+
+# Local agent context
+CLAUDE.md
+.claude/

@@ -1,0 +1,70 @@
+# Local stack. Step 1 runs the infrastructure only; the Python services
+# (generator, feature-worker, scoring-api, trainer) and monitoring join in later steps.
+name: fraud
+
+services:
+  redpanda:
+    # Kafka-API compatible broker in a single binary: no ZooKeeper/KRaft controller to run,
+    # starts in seconds and fits in ~1 GB of RAM, which matters on a laptop.
+    image: redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container          # relaxed fsync, single node: fine for local work only
+      - --smp=1
+      - --memory=1G
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      # Containers reach the broker as redpanda:9092, the host as localhost:19092.
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"   # Kafka API for clients running on the host
+      - "9644:9644"     # admin API
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  topics:
+    # One-shot job: creates the topics, then exits. Idempotent thanks to `|| true` on "already exists".
+    image: redpandadata/redpanda:v26.3.2
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        for t in transactions transactions.enriched decisions; do
+          rpk topic create "$$t" --partitions 3 --replicas 1 -X brokers=redpanda:9092 || true
+        done
+        rpk topic list -X brokers=redpanda:9092
+    restart: "no"
+
+  console:
+    # Web UI to browse topics and messages: handy to see what flows through the pipeline.
+    image: redpandadata/console:v3.15.0
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"
+
+  redis:
+    # Online feature store: per-customer and per-recipient state read on every scoring call.
+    image: redis:8.12.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # state is rebuildable: no persistence
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  redpanda-data:

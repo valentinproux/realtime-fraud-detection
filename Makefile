@@ -1,11 +1,27 @@
 .DEFAULT_GOAL := help
-.PHONY: help install up down ps logs lint format test check
+.PHONY: help install data notebook up down ps logs lint format test check
+
+RAW_DIR := data/raw
+PARQUET := data/processed/paysim.parquet
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
-install: ## Install the Python environment from uv.lock
-	uv sync --frozen
+install: ## Install the Python environment from uv.lock (all groups)
+	uv sync --frozen --all-groups
+
+data: $(PARQUET) ## Download PaySim from Kaggle and convert it to Parquet
+
+$(RAW_DIR)/.downloaded:
+	@# Needs a configured Kaggle client (credentials in ~/.kaggle/); nothing is stored in the repo.
+	uv run --frozen --group data kaggle datasets download -d ealaxi/paysim1 -p $(RAW_DIR) --unzip
+	@touch $@
+
+$(PARQUET): $(RAW_DIR)/.downloaded src/fraud/data.py
+	uv run --frozen python -m fraud.data --raw-dir $(RAW_DIR) --out $@
+
+notebook: $(PARQUET) ## Execute the EDA notebook in place (refreshes results/eda_summary.json)
+	uv run --frozen --group notebook jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
 
 up: ## Start the local stack and wait until it is healthy
 	docker compose up -d --wait redpanda redis console

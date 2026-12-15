@@ -1,0 +1,85 @@
+{
+  "n_transactions": 6362620,
+  "n_frauds": 8213,
+  "fraud_rate": 0.001290820448180152,
+  "n_steps": 743,
+  "frauds_by_type": {
+    "CASH_IN": 0,
+    "CASH_OUT": 4116,
+    "DEBIT": 0,
+    "PAYMENT": 0,
+    "TRANSFER": 4097
+  },
+  "frauds_at_10m_cap": 287,
+  "share_tx_after_step_400": 0.09046430558480625,
+  "share_frauds_after_step_400": 0.4548885912577621,
+  "splits": {
+    "70/15/15 of time (steps)": {
+      "train": {
+        "n": 6082007,
+        "frauds": 5781
+      },
+      "val": {
+        "n": 191155,
+        "frauds": 1188
+      },
+      "test": {
+        "n": 89458,
+        "frauds": 1244
+      },
+      "boundaries": [
+        520,
+        632
+      ]
+    },
+    "70/15/15 of rows": {
+      "train": {
+        "n": 4463587,
+        "frauds": 3643
+      },
+      "val": {
+        "n": 980416,
+        "frauds": 564
+      },
+      "test": {
+        "n": 918617,
+        "frauds": 4006
+      },
+      "boundaries": [
+        323,
+        378
+      ]
+    }
+  },
+  "n_customers": 6353307,
+  "share_customers_single_tx": 0.998536510198547,
+  "share_tx_with_prior_customer_tx": 0.0014637052032024543,
+  "share_fraud_dest_seen_before": 0.37002313405576526,
+  "share_legit_tc_dest_seen_before": 0.8601514881637653,
+  "balance_rules": [
+    {
+      "rule": "amount == oldbalance_org (account emptied exactly)",
+      "flagged": 8034,
+      "precision": 1.0,
+      "recall": 0.9782
+    },
+    {
+      "rule": "newbalance_orig == 0 and oldbalance_org > 0",
+      "flagged": 1188074,
+      "precision": 0.0067,
+      "recall": 0.9755
+    },
+    {
+      "rule": "recipient balances both 0 and amount > 0",
+      "flagged": 5776,
+      "precision": 0.7046,
+      "recall": 0.4956
+    },
+    {
+      "rule": "isFlaggedFraud == 1 (PaySim's own rule)",
+      "flagged": 16,
+      "precision": 1.0,
+      "recall": 0.0019
+    }
+  ]
+}

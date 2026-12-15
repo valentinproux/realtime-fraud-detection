@@ -119,3 +119,11 @@ def test_stream_and_http_paths_agree(client):
 def test_health_and_model_endpoints(client):
     assert client.get("/health").json() == {"status": "ok", "model_version": "7"}
     assert client.get("/model").json()["thresholds"] == {"review": 0.3, "block": 0.8}
+
+
+def test_metrics_are_exposed_after_a_decision(client):
+    client.post("/score", json=tx(tx_id="m1"))
+    body = client.get("/metrics/").text
+    assert 'fraud_decisions_total{action="' in body and 'path="http"' in body
+    assert "fraud_scoring_latency_seconds_bucket" in body
+    assert "fraud_model_version 7.0" in body

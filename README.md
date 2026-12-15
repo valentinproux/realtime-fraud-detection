@@ -24,9 +24,11 @@ make data      # PaySim from Kaggle -> data/processed/paysim.parquet
 make train     # starts MLflow (http://localhost:5050), trains 3 models x 2 variants, registers the champion
 make up        # whole pipeline: generator, Redpanda, feature worker, Redis, scoring API, MLflow
 make latency   # HTTP and end-to-end latency -> results/latency.json
+make load-test # stepped Locust test on /score -> results/load_test.md
 make down      # stop and wipe volumes (MLflow data in ./mlruns is kept)
 ```
 
-Once up: scoring API on http://localhost:8000/docs, Redpanda Console on http://localhost:8080.
+Once up: scoring API on http://localhost:8000/docs, Grafana dashboard on http://localhost:3000,
+Prometheus on http://localhost:9090, Redpanda Console on http://localhost:8080.
 `make reset-stream` replays the stream from scratch. `make notebook` re-runs the EDA, `make check`
 runs ruff and pytest.

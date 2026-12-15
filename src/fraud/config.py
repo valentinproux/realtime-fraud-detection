@@ -28,3 +28,5 @@ class Settings:
 TOPIC_TRANSACTIONS = "transactions"
 TOPIC_ENRICHED = "transactions.enriched"
 TOPIC_DECISIONS = "decisions"
+# Header carrying the Kafka timestamp of the original transaction, for end-to-end latency.
+TX_TIMESTAMP_HEADER = "tx_produced_at_ms"

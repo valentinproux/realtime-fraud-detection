@@ -9,21 +9,34 @@ features. Runs as a single process: the state update is a read-modify-write on t
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import time
 
 import redis
+from confluent_kafka import TopicPartition
+from prometheus_client import start_http_server
 from pydantic import ValidationError
 
-from fraud.config import TOPIC_ENRICHED, TOPIC_TRANSACTIONS, Settings
+from fraud.config import TOPIC_ENRICHED, TOPIC_TRANSACTIONS, TX_TIMESTAMP_HEADER, Settings
 from fraud.kafka import make_consumer, make_producer
+from fraud.metrics import WORKER_LAG, WORKER_LATENCY, WORKER_PROCESSED
 from fraud.schemas import EnrichedTransaction, Transaction
 from fraud.store import RedisFeatureStore
 
 log = logging.getLogger("feature-worker")
 
 
+def consumer_lag(consumer, partition: int, offset: int) -> int:
+    """Messages behind the end of the log, from the broker's high watermark."""
+    _, high = consumer.get_watermark_offsets(
+        TopicPartition(TOPIC_TRANSACTIONS, partition), cached=True
+    )
+    return max(high - offset - 1, 0)
+
+
 def main() -> None:
+    start_http_server(int(os.environ.get("METRICS_PORT", "8001")))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     settings = Settings()
     store = RedisFeatureStore(redis.Redis.from_url(settings.redis_url, decode_responses=True))
@@ -53,13 +66,19 @@ def main() -> None:
         except ValidationError as exc:  # a dead-letter topic would be the production answer
             log.error("invalid message at offset %d skipped: %s", msg.offset(), exc)
             continue
-        enriched = EnrichedTransaction(transaction=tx, features=store.process(tx))
-        producer.produce(
-            TOPIC_ENRICHED, key=tx.name_orig, value=enriched.model_dump_json(exclude_none=True)
-        )
-        producer.poll(0)
+        with WORKER_LATENCY.time():
+            enriched = EnrichedTransaction(transaction=tx, features=store.process(tx))
+            producer.produce(
+                TOPIC_ENRICHED,
+                key=tx.name_orig,
+                value=enriched.model_dump_json(exclude_none=True),
+                headers={TX_TIMESTAMP_HEADER: str(msg.timestamp()[1])},
+            )
+            producer.poll(0)
+        WORKER_PROCESSED.inc()
         processed += 1
-        if time.monotonic() - last_log > 10:
+        if time.monotonic() - last_log > 5:
+            WORKER_LAG.set(consumer_lag(consumer, msg.partition(), msg.offset()))
             log.info("processed %d (step %d)", processed, tx.step)
             last_log = time.monotonic()
 

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install data notebook features train up infra reset-stream latency down ps logs lint format test check
+.PHONY: help install data notebook features train up infra reset-stream latency load-test down ps logs lint format test check
 
 RAW_DIR := data/raw
 PARQUET := data/processed/paysim.parquet
@@ -47,6 +47,9 @@ reset-stream: ## Empty Redis and the topics, then restart the pipeline from the 
 	docker compose run --rm topics
 	docker compose exec -T redpanda rpk group delete feature-worker scoring-api || true
 	docker compose up -d feature-worker scoring-api generator
+
+load-test: ## Stepped Locust load test on /score (writes results/load_test.*); needs `make up`
+	uv run --frozen --group load python -m fraud.load_test
 
 latency: ## Measure HTTP and end-to-end stream latency (writes results/latency.json)
 	uv run --frozen python -m fraud.latency

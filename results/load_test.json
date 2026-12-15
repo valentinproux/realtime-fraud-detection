@@ -1,0 +1,69 @@
+{
+  "budget_p99_ms": 50.0,
+  "stage_seconds": 45,
+  "locust_processes": 4,
+  "max_sustained_rps": 483.441699388934,
+  "stages": [
+    {
+      "target_rps": 100,
+      "users": 10,
+      "achieved_rps": 94.12476831597314,
+      "requests": 4236,
+      "failures": 0,
+      "client_p50_ms": 3.0,
+      "client_p99_ms": 12.0,
+      "server_p99_ms": 3.7442105263157996
+    },
+    {
+      "target_rps": 250,
+      "users": 25,
+      "achieved_rps": 240.5407352521204,
+      "requests": 10823,
+      "failures": 0,
+      "client_p50_ms": 2.0,
+      "client_p99_ms": 7.0,
+      "server_p99_ms": 2.6640650406503976
+    },
+    {
+      "target_rps": 500,
+      "users": 50,
+      "achieved_rps": 483.441699388934,
+      "requests": 21818,
+      "failures": 0,
+      "client_p50_ms": 2.0,
+      "client_p99_ms": 12.0,
+      "server_p99_ms": 3.0944055944055875
+    },
+    {
+      "target_rps": 750,
+      "users": 75,
+      "achieved_rps": 693.0648172752171,
+      "requests": 31292,
+      "failures": 0,
+      "client_p50_ms": 3.0,
+      "client_p99_ms": 130.0,
+      "server_p99_ms": 13.015024630541868
+    },
+    {
+      "target_rps": 1000,
+      "users": 100,
+      "achieved_rps": 901.9759742571055,
+      "requests": 40734,
+      "failures": 0,
+      "client_p50_ms": 4.0,
+      "client_p99_ms": 160.0,
+      "server_p99_ms": 11.159004739336481
+    },
+    {
+      "target_rps": 1250,
+      "users": 125,
+      "achieved_rps": 1044.4586758455127,
+      "requests": 47178,
+      "failures": 0,
+      "client_p50_ms": 8.0,
+      "client_p99_ms": 190.0,
+      "server_p99_ms": 14.799083969465695
+    }
+  ],
+  "setup": "Locust and the whole Docker stack on the same laptop; the generator stream (200 tx/s) may run concurrently."
+}

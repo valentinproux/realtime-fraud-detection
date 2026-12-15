@@ -20,10 +20,19 @@ from contextlib import asynccontextmanager
 
 import redis
 from fastapi import FastAPI, HTTPException
+from prometheus_client import make_asgi_app
 from pydantic import ValidationError
 
-from fraud.config import TOPIC_DECISIONS, TOPIC_ENRICHED, Settings
+from fraud.config import TOPIC_DECISIONS, TOPIC_ENRICHED, TX_TIMESTAMP_HEADER, Settings
 from fraud.kafka import make_consumer, make_producer
+from fraud.metrics import (
+    DECISIONS,
+    END_TO_END_LATENCY,
+    MODEL_VERSION,
+    SCORES,
+    SCORING_ERRORS,
+    SCORING_LATENCY,
+)
 from fraud.model import ScoringModel, load_from_registry
 from fraud.schemas import Decision, EnrichedTransaction, Transaction
 from fraud.store import RedisFeatureStore
@@ -38,29 +47,46 @@ class Scorer:
         self.model = model
         self.store = store
         self.producer = producer
+        MODEL_VERSION.set(float(model.version))
 
-    def decide(self, tx: Transaction, features: dict[str, float], t0: float) -> Decision:
+    def decide(self, tx: Transaction, features: dict[str, float], t0: float, path: str) -> Decision:
         score = self.model.score(features, tx.type)
+        elapsed = time.perf_counter() - t0
         decision = Decision(
             tx_id=tx.tx_id,
             score=score,
             action=self.model.decide(score),
             model_version=self.model.version,
-            latency_ms=(time.perf_counter() - t0) * 1000,
+            latency_ms=elapsed * 1000,
         )
         if self.producer is not None:
             self.producer.produce(TOPIC_DECISIONS, key=tx.tx_id, value=decision.model_dump_json())
             self.producer.poll(0)
+        SCORING_LATENCY.labels(path).observe(elapsed)
+        DECISIONS.labels(path, decision.action.value).inc()
+        if str(tx.type) in self.model.scope_types:
+            SCORES.labels(path).observe(score)
         return decision
 
     def score_http(self, tx: Transaction) -> Decision:
         t0 = time.perf_counter()
-        return self.decide(tx, self.store.features(tx), t0)
+        return self.decide(tx, self.store.features(tx), t0, "http")
 
-    def score_enriched(self, raw: bytes) -> Decision:
+    def score_enriched(self, raw: bytes, produced_at_ms: int | None = None) -> Decision:
+        """`produced_at_ms`: Kafka timestamp of the original transaction (worker header)."""
         t0 = time.perf_counter()
         msg = EnrichedTransaction.model_validate_json(raw)
-        return self.decide(msg.transaction, msg.features, t0)
+        decision = self.decide(msg.transaction, msg.features, t0, "stream")
+        if produced_at_ms is not None:
+            END_TO_END_LATENCY.observe(max(time.time() * 1000 - produced_at_ms, 0) / 1000)
+        return decision
+
+
+def produced_at_ms(msg) -> int | None:
+    for key, value in msg.headers() or []:
+        if key == TX_TIMESTAMP_HEADER:
+            return int(value)
+    return None
 
 
 def run_stream(scorer: Scorer, consumer, stop: threading.Event) -> None:
@@ -73,8 +99,9 @@ def run_stream(scorer: Scorer, consumer, stop: threading.Event) -> None:
             log.warning("kafka error: %s", msg.error())
             continue
         try:
-            scorer.score_enriched(msg.value())
+            scorer.score_enriched(msg.value(), produced_at_ms(msg))
         except (ValidationError, KeyError) as exc:
+            SCORING_ERRORS.labels("stream").inc()
             log.error("message at offset %d skipped: %s", msg.offset(), exc)
     consumer.close()
 
@@ -129,6 +156,7 @@ def create_app(
             scorer.producer.flush(5)
 
     app = FastAPI(title="Northwind Bank fraud scoring", lifespan=lifespan)
+    app.mount("/metrics", make_asgi_app())
 
     @app.get("/health")
     def health() -> dict:
@@ -150,6 +178,7 @@ def create_app(
         try:
             return app.state.scorer.score_http(tx)
         except redis.RedisError as exc:
+            SCORING_ERRORS.labels("http").inc()
             raise HTTPException(
                 status_code=503, detail=f"feature store unavailable: {exc}"
             ) from exc

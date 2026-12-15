@@ -47,7 +47,7 @@ BALANCE_COLUMNS = ["oldbalance_org", "newbalance_orig", "oldbalance_dest", "newb
 BASE_FEATURES = [f for f in FEATURE_NAMES if not f.startswith("type_")] + ["type_TRANSFER"]
 VARIANTS = {"no_balance": BASE_FEATURES, "balance": BASE_FEATURES + BALANCE_COLUMNS}
 
-MLFLOW_URI = "sqlite:///mlruns/mlflow.db"
+MLFLOW_URI = os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5050")  # make infra
 EXPERIMENT = "paysim-fraud"
 REGISTERED_MODEL = "fraud-detector"
 RESULTS_DIR = Path("results")

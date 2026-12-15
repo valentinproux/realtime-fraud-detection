@@ -1,0 +1,14 @@
+.git
+.venv
+data
+mlruns
+mlartifacts
+notebooks
+results
+docs
+tests
+**/__pycache__
+.pytest_cache
+.ruff_cache
+CLAUDE.md
+.claude

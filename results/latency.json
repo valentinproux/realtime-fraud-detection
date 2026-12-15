@@ -1,0 +1,32 @@
+{
+  "http": {
+    "client_round_trip": {
+      "n": 2000,
+      "p50_ms": 1.549541499116458,
+      "p95_ms": 2.8337711570202373,
+      "p99_ms": 5.332580506219527,
+      "max_ms": 29.295583997736685
+    },
+    "server_internal": {
+      "n": 2000,
+      "p50_ms": 0.21462499989866046,
+      "p95_ms": 0.5356152498734446,
+      "p99_ms": 1.1995889898798846,
+      "max_ms": 4.383041999972193
+    }
+  },
+  "stream": {
+    "window_s": 60.0,
+    "transactions": 12002,
+    "decisions_matched": 12002,
+    "throughput_tx_s": 200.03333333333333,
+    "end_to_end": {
+      "n": 12002,
+      "p50_ms": 2.0,
+      "p95_ms": 3.0,
+      "p99_ms": 5.0,
+      "max_ms": 128.0
+    },
+    "note": "Kafka timestamps have 1 ms resolution"
+  }
+}

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install data notebook features train mlflow up down ps logs lint format test check
+.PHONY: help install data notebook features train up infra reset-stream latency down ps logs lint format test check
 
 RAW_DIR := data/raw
 PARQUET := data/processed/paysim.parquet
@@ -30,14 +30,26 @@ $(FEATURES): $(PARQUET) src/fraud/features.py src/fraud/build_features.py
 	uv run --frozen python -m fraud.build_features --src $(PARQUET) --out $@
 
 train: $(FEATURES) ## Train rules / logistic regression / LightGBM, log to MLflow, write results/
+	docker compose up -d --wait mlflow
 	uv run --frozen python -m fraud.train --features $(FEATURES)
 
-mlflow: ## Open the MLflow UI on http://localhost:5000
-	uv run --frozen mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --port 5000
+up: ## Build and start the whole pipeline (needs `make data` and `make train` once)
+	docker compose up -d --build
 
-up: ## Start the local stack and wait until it is healthy
-	docker compose up -d --wait redpanda redis console
+infra: ## Start only Redpanda, Redis, the console and MLflow
+	docker compose up -d --wait redpanda redis console mlflow
 	docker compose run --rm topics
+
+reset-stream: ## Empty Redis and the topics, then restart the pipeline from the warm-up
+	docker compose stop generator feature-worker scoring-api
+	docker compose exec -T redis redis-cli FLUSHALL
+	docker compose exec -T redpanda rpk topic delete transactions transactions.enriched decisions
+	docker compose run --rm topics
+	docker compose exec -T redpanda rpk group delete feature-worker scoring-api || true
+	docker compose up -d feature-worker scoring-api generator
+
+latency: ## Measure HTTP and end-to-end stream latency (writes results/latency.json)
+	uv run --frozen python -m fraud.latency
 
 down: ## Stop the stack and delete its volumes
 	docker compose down -v

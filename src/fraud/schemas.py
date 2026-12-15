@@ -63,3 +63,18 @@ class Decision(BaseModel):
     action: Action
     model_version: str
     latency_ms: float = Field(ge=0)
+
+
+class EnrichedTransaction(BaseModel):
+    """Message on `transactions.enriched`: the transaction and its features.
+
+    The worker computes the features *before* folding the transaction into the state, in the same
+    step, and ships them with it. The scorer uses them as-is instead of re-reading Redis, which
+    would race with the worker (it could see the state already updated with this very
+    transaction: a leak of the current event into its own features).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    transaction: Transaction
+    features: dict[str, float]

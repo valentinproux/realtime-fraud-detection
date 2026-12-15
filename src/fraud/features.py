@@ -96,7 +96,9 @@ class DestState:
 
 
 def _in_window(events: list, now: int, window: int) -> list:
-    return [e for e in events if now - e[0] < window]
+    # `0 <= now - ts` is a guard: in a correctly ordered stream no stored event is later than the
+    # current one, but if ordering ever breaks, a future event must not leak into the features.
+    return [e for e in events if 0 <= now - e[0] < window]
 
 
 def compute(customer: CustomerState | None, dest: DestState | None, tx: TxLike) -> dict[str, float]:

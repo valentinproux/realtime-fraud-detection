@@ -103,3 +103,11 @@ def test_state_json_roundtrip():
 def test_replay_rejects_out_of_order_stream():
     with pytest.raises(ValueError, match="out of order"):
         run([tx(5), tx(4)])
+
+
+def test_events_later_than_the_transaction_are_ignored():
+    """Guard against an out-of-order stream: state holding a future event must not leak it."""
+    future = CustomerState([(10 * 3600, 500.0, "D1")])
+    future_dest = DestState([(10 * 3600, "C9")])
+    f = compute(future, future_dest, tx(5))
+    assert f == compute(None, None, tx(5))

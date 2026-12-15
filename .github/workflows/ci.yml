@@ -8,6 +8,13 @@ on:
 jobs:
   lint-test:
     runs-on: ubuntu-latest
+    services:
+      # Real Redis for the offline/online feature parity test.
+      redis:
+        image: redis:8.12.2-alpine
+        ports: ["6379:6379"]
+    env:
+      REQUIRE_REDIS: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2

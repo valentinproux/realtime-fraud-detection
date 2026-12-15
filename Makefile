@@ -1,8 +1,9 @@
 .DEFAULT_GOAL := help
-.PHONY: help install data notebook up down ps logs lint format test check
+.PHONY: help install data notebook features train mlflow up down ps logs lint format test check
 
 RAW_DIR := data/raw
 PARQUET := data/processed/paysim.parquet
+FEATURES := data/processed/features.parquet
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -22,6 +23,17 @@ $(PARQUET): $(RAW_DIR)/.downloaded src/fraud/data.py
 
 notebook: $(PARQUET) ## Execute the EDA notebook in place (refreshes results/eda_summary.json)
 	uv run --frozen --group notebook jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+
+features: $(FEATURES) ## Replay PaySim through fraud.features (offline feature table)
+
+$(FEATURES): $(PARQUET) src/fraud/features.py src/fraud/build_features.py
+	uv run --frozen python -m fraud.build_features --src $(PARQUET) --out $@
+
+train: $(FEATURES) ## Train rules / logistic regression / LightGBM, log to MLflow, write results/
+	uv run --frozen python -m fraud.train --features $(FEATURES)
+
+mlflow: ## Open the MLflow UI on http://localhost:5000
+	uv run --frozen mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --port 5000
 
 up: ## Start the local stack and wait until it is healthy
 	docker compose up -d --wait redpanda redis console
